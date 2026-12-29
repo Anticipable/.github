@@ -1,0 +1,54 @@
+name: CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify repository foundation
+        run: python3 scripts/check_repository.py
+      - name: Set up Node
+        if: ${{ hashFiles('package.json') != '' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Require lockfile and all project checks
+        if: ${{ hashFiles('package.json') != '' }}
+        run: |
+          test -f package-lock.json
+          node -e "const s = require('./package.json').scripts || {}; for (const k of ['lint','typecheck','test','build']) { if (!s[k]) { console.error('Missing npm script: '+k); process.exitCode = 1; }}"
+      - name: Install dependencies
+        if: ${{ hashFiles('package.json') != '' }}
+        run: npm ci
+      - name: Lint, typecheck, test and build
+        if: ${{ hashFiles('package.json') != '' }}
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Check dependencies for high-severity advisories
+        if: ${{ hashFiles('package.json') != '' }}
+        run: npm audit --audit-level=high
+      - name: Explain foundation-only checks
+        if: ${{ hashFiles('package.json') == '' }}
+        run: echo "No root package.json — code-level checks are not yet applicable."
