@@ -1,0 +1,24 @@
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
